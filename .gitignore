@@ -1,0 +1,14 @@
+# compiled binary
+/blip
+/blip.exe
+/dist/
+
+# local target lists (keep your real hosts private)
+/Blipfile
+/blip.txt
+/.blip
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

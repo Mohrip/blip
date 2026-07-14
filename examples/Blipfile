@@ -1,0 +1,11 @@
+# Example Blipfile — run `blip` from a directory containing this file.
+# One target per line. Everything after a '#' is ignored.
+#
+# Forms:  host:port  |  http(s)://url  |  label=target
+
+# public endpoints (handy for a quick smoke test)
+dns        = 1.1.1.1:53
+cloudflare = https://cloudflare.com
+
+# a service that (probably) isn't listening — shows a DOWN row
+offline    = localhost:59999
