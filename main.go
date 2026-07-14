@@ -1,12 +1,3 @@
-// blip — a tiny terminal radar for your services.
-//
-// Give blip a list of hosts, ports, or URLs and it draws a live, color-coded
-// dashboard of what's alive, how fast each endpoint responds, its uptime, and a
-// rolling latency sparkline — from a single zero-dependency Go file.
-//
-//	blip api=https://example.com  db=localhost:5432  10.0.0.5:8080
-//
-// Flags come before targets: `blip -i 1 host:port ...`. Run `blip -h` for more.
 package main
 
 import (
@@ -31,10 +22,8 @@ import (
 
 const version = "0.1.0"
 
-// Sparkline ramp, low -> high.
 var spark = []rune("▁▂▃▄▅▆▇█")
 
-// Endpoint states.
 const (
 	stateUp       = "up"
 	stateDegraded = "degraded"
@@ -42,15 +31,11 @@ const (
 	stateUnknown  = "?"
 )
 
-// Files blip reads targets from when none are given on the command line.
 var defaultFiles = []string{"Blipfile", "blip.txt", ".blip"}
 
 var labelRe = regexp.MustCompile(`^[A-Za-z0-9_.\-]+$`)
 var ansiRe = regexp.MustCompile(`\x1b\[[0-9;?]*[A-Za-z]`)
 
-// ---------------------------------------------------------------------------
-// Colours (blanked out when colour is disabled)
-// ---------------------------------------------------------------------------
 type palette struct {
 	reset, dim, bold, green, red, yellow, cyan, grey string
 }
@@ -71,18 +56,14 @@ func colors(enabled bool) palette {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// Target model
-// ---------------------------------------------------------------------------
 type sample struct {
 	ok bool
 	ms float64
 }
 
-// Target is one thing blip watches, plus its rolling runtime state.
 type Target struct {
 	label   string
-	kind    string // "tcp" or "http"
+	kind    string
 	host    string
 	port    int
 	path    string
@@ -172,9 +153,6 @@ func parseTarget(spec string) (*Target, error) {
 	return &Target{label: lbl, kind: "tcp", host: host, port: port, display: fmt.Sprintf("%s:%d", host, port), state: stateUnknown}, nil
 }
 
-// ---------------------------------------------------------------------------
-// Probes
-// ---------------------------------------------------------------------------
 type probeResult struct {
 	state  string
 	ms     float64
@@ -201,9 +179,8 @@ func probeHTTP(t *Target, timeout time.Duration, insecure bool) probeResult {
 		DisableKeepAlives: true,
 	}
 	client := &http.Client{
-		Timeout:   timeout,
-		Transport: tr,
-		// Don't follow redirects — a 3xx still means the server is alive.
+		Timeout:       timeout,
+		Transport:     tr,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	do := func(method string) (int, error) {
@@ -225,7 +202,7 @@ func probeHTTP(t *Target, timeout time.Duration, insecure bool) probeResult {
 	if err != nil {
 		return probeResult{state: stateDown, detail: shortError(err)}
 	}
-	if status == 405 || status == 501 { // server dislikes HEAD — ask again with GET.
+	if status == 405 || status == 501 {
 		if s, e := do("GET"); e == nil {
 			status = s
 		}
@@ -252,9 +229,6 @@ func shortError(err error) string {
 	return msg
 }
 
-// ---------------------------------------------------------------------------
-// Rendering
-// ---------------------------------------------------------------------------
 func sparkline(history []sample, width int, c palette) string {
 	if width < 1 {
 		width = 1
@@ -390,7 +364,6 @@ func render(targets []*Target, started time.Time, interval time.Duration, c pale
 	return strings.Join(lines, "\n")
 }
 
-// rank puts down first, then degraded, then up — so problems float to the top.
 func rank(t *Target) int {
 	switch t.state {
 	case stateDown:
@@ -418,9 +391,6 @@ func trimDur(d time.Duration) string {
 	return strings.TrimSuffix(strings.TrimSuffix(d.String(), "m0s"), "0s") // "2s", "1.5s"
 }
 
-// ---------------------------------------------------------------------------
-// Run loop
-// ---------------------------------------------------------------------------
 func runTick(targets []*Target, timeout time.Duration, insecure bool) {
 	var wg sync.WaitGroup
 	results := make([]probeResult, len(targets))
@@ -489,16 +459,11 @@ func loadTargets(args []string) []string {
 	return nil
 }
 
-// ---------------------------------------------------------------------------
-// Terminal helpers (stdlib only)
-// ---------------------------------------------------------------------------
 func isTTY() bool {
 	fi, err := os.Stdout.Stat()
 	return err == nil && (fi.Mode()&os.ModeCharDevice) != 0
 }
 
-// terminalWidth uses $COLUMNS, then `stty size`, then falls back to 80 —
-// keeping blip dependency-free (no golang.org/x/term).
 func terminalWidth() int {
 	if v := os.Getenv("COLUMNS"); v != "" {
 		if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && n > 0 {
@@ -536,9 +501,6 @@ func clamp(v, lo, hi int) int {
 func round1(f float64) float64 { return float64(int(f*10+0.5)) / 10 }
 func round2(f float64) float64 { return float64(int(f*100+0.5)) / 100 }
 
-// ---------------------------------------------------------------------------
-// main
-// ---------------------------------------------------------------------------
 func main() {
 	var (
 		interval float64
@@ -594,7 +556,7 @@ func main() {
 	started := time.Now()
 
 	if live {
-		fmt.Print("\x1b[2J\x1b[H\x1b[?25l") // clear screen, home, hide cursor
+		fmt.Print("\x1b[2J\x1b[H\x1b[?25l")
 		sig := make(chan os.Signal, 1)
 		signal.Notify(sig, os.Interrupt)
 		go func() { <-sig; fmt.Print("\x1b[?25h\n"); os.Exit(0) }()
